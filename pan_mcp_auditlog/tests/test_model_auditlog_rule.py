@@ -59,3 +59,25 @@ class TestModelAuditlogRule(BaseCommon):
         # Without the guard this raises AttributeError.
         rule.set_to_draft()
         self.assertFalse(hasattr(groups_cls.write, "origin"))
+
+    def test_revert_leaves_the_class_as_it_found_it(self):
+        """Reverting a rule must not pin the method that resolved at patch
+        time onto the model class: later modules' overrides of ``write``
+        (mail, the role sync) would be shadowed for the rest of the process
+        (#59). The class's own ``__dict__`` is back to what it was.
+        """
+        users_cls = type(self.env["res.users"])
+        rule = self.env["auditlog.rule"].create(
+            {
+                "name": "Revert restores",
+                "model_id": self.env.ref("base.model_res_users").id,
+                "log_write": True,
+            }
+        )
+        rule.set_to_confirmed()
+        self.assertTrue(hasattr(users_cls.__dict__.get("write"), "origin"))
+        rule.set_to_draft()
+        # The registry class defines no write of its own: it resolves through
+        # the bases, so every module's override is in the chain again.
+        self.assertNotIn("write", users_cls.__dict__)
+        self.assertFalse(hasattr(self.env["res.users"].write, "origin"))

@@ -19,8 +19,23 @@ follows [Keep a Changelog](https://keepachangelog.com/).
   pointed at the old OCA module name, so Odoo skipped them and the role
   field showed in English. The role field, its list column and the help
   text on the Access Rights tab now have Dutch translations.
+- **A role line added on its own updates the user's rights at once.** A role
+  line created or changed through the API, an import or the role's Users list
+  did not sync the user's groups until the next save of the user or the
+  3-hourly cron (#60). It syncs in the same call now.
+- **Reverting an audit rule no longer disables other modules' user writes.**
+  Setting an audit rule back to draft pinned the `write` that was current when
+  the rule was patched onto the model class. When that happened during the
+  audit log's own install, every module loaded after it lost its `write` on
+  users, the role sync among them (#59). The revert now removes the patch, so
+  the method resolves through all modules again.
 
-pan_mcp_user_role 19.0.1.0.12.
+### CI
+- The tests of the two vendored addons run with ours, in one process (#20).
+- `websocket-client` is installed, so the web tour runs; a skipped tour now
+  fails the job (#63).
+
+pan_mcp_user_role 19.0.1.0.13, pan_mcp_auditlog 19.0.1.0.5.
 
 ## [19.0.1.26.6] - 2026-11-16
 

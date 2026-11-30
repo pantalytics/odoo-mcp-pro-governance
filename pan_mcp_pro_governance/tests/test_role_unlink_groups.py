@@ -71,16 +71,19 @@ class TestRoleLineUnlinkKeepsGroups(TransactionCase):
         self.assertFalse(user.share)
 
         line = self.RoleLine.create({"user_id": user.id, "role_id": self.role.id})
-        # Creating the line does not recompute by itself — the damage used to
-        # land later, on the unlink (or on any routine write to the user).
-        self.assertEqual(set(compat.user_groups(user).ids), groups_before)
+        # Creating the line syncs the user to its role (#60), so the groups
+        # to keep are the ones the role gave, not the ones from before.
+        user.invalidate_recordset()
+        groups_with_role = set(compat.user_groups(user).ids)
+        self.assertIn(self.group_user.id, groups_with_role)
+        self.assertNotIn(self.group_partner_manager.id, groups_with_role)
 
         line.unlink()
         user.invalidate_recordset()
 
         self.assertEqual(
             set(compat.user_groups(user).ids),
-            groups_before,
+            groups_with_role,
             "unlinking the last role line must not touch the user's groups",
         )
         self.assertFalse(user.share, "the user must not be downgraded to a share user")
