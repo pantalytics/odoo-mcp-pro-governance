@@ -11,6 +11,7 @@ from . import (
     test_role_admin_flag,
     test_role_form_exposure,
     test_role_group_action,
+    test_role_line_sync,
     test_role_multi_company,
     test_role_narrowing,
     test_role_unlink_groups,

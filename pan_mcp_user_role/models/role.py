@@ -224,6 +224,22 @@ class ResUsersRoleLine(models.Model):
                 if today > date_to:
                     role_line.is_enabled = False
 
+    # A line added or changed on its own (the API, an import, the role's
+    # Users list) syncs its user's groups in the same call, as a line edited
+    # through the user form does via res.users.write. Before, the groups
+    # only followed at the next user write or the cron (#60).
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+        lines.mapped("user_id").sudo().set_groups_from_roles()
+        return lines
+
+    def write(self, vals):
+        users = self.mapped("user_id")
+        res = super().write(vals)
+        (users | self.mapped("user_id")).sudo().set_groups_from_roles(force=True)
+        return res
+
     def unlink(self):
         users = self.mapped("user_id")
         res = super().unlink()

@@ -318,6 +318,9 @@ class AuditlogRule(models.Model):
             new_method = self._make_export_data()
         if new_method:
             new_method.origin = getattr(model_class, method_name)
+            # Whether the class defined the method itself, or inherited it.
+            # Reverting must put back exactly that, see _restore_method.
+            new_method.origin_is_own = method_name in model_class.__dict__
             setattr(model_class, method_name, new_method)
             setattr(type(model), check_attr, True)
             result = True
@@ -368,14 +371,7 @@ class AuditlogRule(models.Model):
                     getattr(model_model, method), "origin"
                 ):
                     model_class = type(model_model)
-                    if compat.ODOO_VERSION >= 19:
-                        setattr(model_class, method, getattr(model_model, method).origin)
-                    elif method in model_class.__dict__:
-                        # Odoo <= 18: delete to restore the inherited method
-                        # (matches OCA 18.0). setattr would leave it as a direct
-                        # class attribute, which v18's test framework flags as a
-                        # leaked patch.
-                        delattr(model_class, method)
+                    self._restore_method(model_class, method)
                     # Guard: marker may be absent if the dynamic model class was
                     # rebuilt (registry reload) after patching, while the patched
                     # method survived on the type. Only delete what's actually there.
@@ -414,15 +410,29 @@ class AuditlogRule(models.Model):
                     continue
                 if method in wanted:
                     continue
-                patched = model_cls.__dict__.get(method)
-                origin = getattr(patched, "origin", None) if patched else None
-                if compat.ODOO_VERSION >= 19:
-                    if origin is not None:
-                        setattr(model_cls, method, origin)
-                elif method in model_cls.__dict__:
-                    # Odoo <= 18: restore by deleting (see _revert_methods).
-                    delattr(model_cls, method)
+                self._restore_method(model_cls, method)
                 delattr(model_cls, marker)
+
+    @staticmethod
+    def _restore_method(model_class, method):
+        """Undo the patch of ``method`` on ``model_class``.
+
+        The patched method sits in the class's own ``__dict__``. Delete it,
+        so the method resolves through the class's bases again, the way OCA
+        18.0 reverts. Setting the saved ``origin`` back instead (as this
+        fork did on 19) pins the method that resolved when the rule was
+        patched: when that was during the auditlog module's own install,
+        ``res.users.write`` stayed base's write for the rest of the process,
+        and every module loaded after auditlog lost its override, the role
+        sync among them (#59). Only a method the class defined itself is put
+        back as it was.
+        """
+        patched = model_class.__dict__.get(method)
+        if patched is None or not hasattr(patched, "origin"):
+            return
+        delattr(model_class, method)
+        if getattr(patched, "origin_is_own", False):
+            setattr(model_class, method, patched.origin)
 
     @api.model_create_multi
     def create(self, vals_list):

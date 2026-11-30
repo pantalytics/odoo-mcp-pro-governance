@@ -129,6 +129,9 @@ jobs:
           pip install -r requirements.txt
           # Editable install so Odoo's dependencies resolve against it.
           pip install -e .
+          # HttpCase drives Chrome over a websocket. Without this package
+          # every web tour reports "skipped" and the job stays green (#63).
+          pip install websocket-client
 
       - name: Wait for Postgres
         run: |
@@ -184,23 +187,35 @@ jobs:
             --max-cron-threads=0
 
       - name: Install module + run tests
+        # All three addons' tests in one process (#20): the vendored ones
+        # patch shared model classes (auditlog on res.users, #59), and an
+        # interaction only shows when they run next to ours.
         env:
           PGHOST: localhost
           PGPORT: "5432"
           PGUSER: odoo
           PGPASSWORD: odoo
         run: |
+          set -o pipefail
           python "$GITHUB_WORKSPACE/odoo/odoo-bin" \
             --addons-path="$GITHUB_WORKSPACE/odoo/addons,$GITHUB_WORKSPACE/extra-addons" \
             --db_host=localhost --db_port=5432 --db_user=odoo --db_password=odoo \
             -d test_ci \
-            -i pan_mcp_pro_governance \
-            --test-enable --test-tags=/pan_mcp_pro_governance \
+            -i pan_mcp_pro_governance,pan_mcp_auditlog,pan_mcp_user_role \
+            --test-enable \
+            --test-tags=/pan_mcp_pro_governance,/pan_mcp_auditlog,/pan_mcp_user_role \
             --stop-after-init \
             --without-demo=True \
             --log-level=info \
             --workers=0 \
-            --max-cron-threads=0
+            --max-cron-threads=0 2>&1 | tee odoo-test.log
+          # A browser test that skips (no Chrome, no websocket-client) is the
+          # only end-to-end check not running while the job stays green (#63).
+          # Odoo logs every skip as "skipped <test> : <reason>".
+          if grep -E " skipped .*(tour|websocket|[Cc]hrome)" odoo-test.log; then
+            echo "::error::A web tour was skipped; it must run in CI."
+            exit 1
+          fi
 
   manifest-version:
     name: Manifest version bump check
