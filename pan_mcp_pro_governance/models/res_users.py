@@ -153,6 +153,18 @@ class ResUsers(models.Model):
             "create": _("create"),
             "unlink": _("delete"),
         }
+        if operation != "read" and role.x_read_only:
+            return AccessError(
+                _(
+                    "The API key you are using is bound to the role '%(role)s', "
+                    "which is read only. It cannot %(operation)s records of "
+                    "model '%(model)s'.\n\n"
+                    "To fix: use an API key bound to a role that is not read only.",
+                    role=role.display_name,
+                    operation=operation_labels.get(operation, operation),
+                    model=model,
+                )
+            )
         return AccessError(
             _(
                 "The API key you are using is bound to the role '%(role)s', "

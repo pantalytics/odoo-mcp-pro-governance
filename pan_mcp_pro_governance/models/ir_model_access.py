@@ -48,6 +48,9 @@ class IrModelAccess(models.Model):
         # calling it on 17 raised `AttributeError: 'Environment' object has
         # no attribute 'execute_query'` on every scoped request.
         assert mode in ("read", "write", "create", "unlink"), f"Invalid mode {mode!r}"
+        # A read-only role (#71) keeps its read rights and nothing else.
+        if mode != "read" and role.x_read_only:
+            return frozenset()
         group_ids = self.env.user._get_group_ids()
         self.flush_model()
         self.env.cr.execute(

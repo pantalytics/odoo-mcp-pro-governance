@@ -115,6 +115,23 @@ class TestApiKeyRoleBinding(TransactionCase):
         self.assertEqual(key.x_use_count, 2)
         self.assertTrue(key.x_last_used)
 
+    def test_expired_key_is_refused(self):
+        """Key expiry is Odoo's own (18+, #71): past `expiration_date`, core's
+        check refuses the key, through our override too. Nothing of ours to
+        build; this pins that it keeps working with the module installed."""
+        if compat.ODOO_VERSION < 18:
+            self.skipTest("Odoo 17 API keys have no expiry")
+        future = datetime.datetime.now() + datetime.timedelta(days=1)
+        raw = self.ApiKey.with_user(self.user)._generate("rpc", "expiry key", future)
+        check = self.ApiKey.with_user(self.user)
+        self.assertEqual(check._check_credentials(scope="rpc", key=raw), self.user.id)
+        self.env.cr.execute(
+            "UPDATE res_users_apikeys SET expiration_date = now() at time zone 'utc' "
+            "- interval '1 hour' WHERE user_id = %s AND name = %s",
+            (self.user.id, "expiry key"),
+        )
+        self.assertFalse(check._check_credentials(scope="rpc", key=raw))
+
 
 class TestApiKeyFieldsOnTotpDevice(TransactionCase):
     """`auth_totp.device` inherits `res.users.apikeys` by prototype, so Odoo
