@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <!-- Read-only switch on the role (#71). Its own file, not in
+         mcp_governance_role_views.xml, because the 18.0 branch drops that
+         file and still needs this field. -->
+    <record id="view_res_users_role_form_read_only" model="ir.ui.view">
+        <field name="name">res.users.role.form.read-only</field>
+        <field name="model">res.users.role</field>
+        <field name="inherit_id" ref="pan_mcp_user_role.view_res_users_role_form" />
+        <field name="arch" type="xml">
+            <field name="is_default" position="after">
+                <field name="x_read_only" />
+            </field>
+        </field>
+    </record>
+</odoo>

@@ -13,7 +13,10 @@ hooks replace ``ir_model_access.py`` and ``ir_rule.py``:
    splits the per-transaction read-access cache.
 2. ``_make_model_access_error`` explains the refusal at the role layer
    instead of listing groups the owning user may well have.
-3. ``ir.model._access_domain`` lets a scoped key read the model catalogue,
+3. ``base._access_domain`` refuses every operation but read for a key bound
+   to a read-only role (#71). The check runs before the cached parent, so
+   flipping the role's flag needs no cache clearing.
+4. ``ir.model._access_domain`` lets a scoped key read the model catalogue,
    limited to the models its role may read, so the MCP ``list_models`` tool
    mirrors the role. On 17-19 this is an ACL grant plus the global rule in
    ``security/mcp_scoped_model_list.xml``.
@@ -66,3 +69,15 @@ class IrModel(models.Model):
         if operation != "read" or not self.env.user._get_api_key_role():
             return super()._access_domain(operation)
         return Domain(self.env.user._mcp_ir_model_domain())
+
+
+class Base(models.AbstractModel):
+    _inherit = "base"
+
+    @api.model
+    def _access_domain(self, operation):
+        if operation != "read" and not self.env.su:
+            role = self.env.user._get_api_key_role()
+            if role and role.x_read_only:
+                return Domain.FALSE
+        return super()._access_domain(operation)

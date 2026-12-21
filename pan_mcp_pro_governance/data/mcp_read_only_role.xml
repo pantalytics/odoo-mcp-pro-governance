@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Read-only preset (#71): pick this role when you create an API key
+         and the key can read, never write, create or delete. It starts with
+         Internal User so every internal user can pick it; tick more groups
+         on the role to let the key read more. The flag keeps them read only. -->
+    <record id="role_mcp_read_only" model="res.users.role">
+        <field name="name">AI read-only</field>
+        <field name="x_read_only" eval="True"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user')])]"/>
+    </record>
+</odoo>

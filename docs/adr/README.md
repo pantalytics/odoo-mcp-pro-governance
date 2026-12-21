@@ -29,6 +29,7 @@ Format follows [Michael Nygard's ADR template](https://cognitect.com/blog/2011/1
 | [012](012-vendor-oca-dependencies.md) | Vendor OCA `auditlog` + `base_user_role` into this repo as bundled sibling addons — apps.odoo.com refuses listings whose `depends` includes modules not in its own index | Superseded by 013 |
 | [013](013-rename-vendored-modules.md) | Rename bundled OCA modules under a Pantalytics prefix (`pan_mcp_auditlog`, `pan_mcp_user_role`) — apps.odoo.com enforces global module-name uniqueness | Accepted |
 | [014](014-no-live-chat-on-get-started.md) | No live-chat widget on the in-app Get Started page — the addon stays call-home-free; the SaaS keeps its chat | Accepted |
+| [015](015-read-only-keys-native-expiry-no-method-allowlist.md) | Read-only roles for API keys; key expiry is Odoo's own; no per-key method allowlist yet (#71) | Accepted |
 
 ## How to add a new ADR
 

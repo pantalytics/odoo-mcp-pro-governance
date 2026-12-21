@@ -54,7 +54,7 @@
     "website": "https://pantalytics.com/apps/odoo-mcp-server",
     "support": "support@pantalytics.com",
     "category": "Productivity",
-    "version": "19.0.1.26.7",
+    "version": "19.0.1.27.0",
     "license": "AGPL-3",
     "depends": [
         "base",
@@ -90,6 +90,8 @@
         "views/mcp_governance_auditlog_views.xml",
         "views/mcp_governance_onboarding_views.xml",
         "views/mcp_governance_role_views.xml",
+        "views/mcp_governance_role_read_only_views.xml",
+        "data/mcp_read_only_role.xml",
         "views/mcp_governance_menus.xml",
     ],
     "post_init_hook": "post_init_hook",
