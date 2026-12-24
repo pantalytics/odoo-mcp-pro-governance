@@ -14,6 +14,7 @@ from . import (
     test_role_line_sync,
     test_role_multi_company,
     test_role_narrowing,
+    test_role_read_only,
     test_role_unlink_groups,
     test_scoped_model_list,
     test_ui_contract,

@@ -42,6 +42,18 @@ class ResUsersRole(models.Model):
             for record in self:
                 record.view_group_hierarchy = hierarchy
 
+    # Read-only preset (#71). Only acts on API keys bound to this role: the
+    # key keeps the role's read rights and loses every write, create and
+    # delete, at the model-access layer (ir_model_access.py on 17-19,
+    # ir_access.py on 20). Users who hold the role in the UI are unaffected.
+    # The column is created in a pre-migration (19.0.1.27.0).
+    x_read_only = fields.Boolean(
+        string="Read only",
+        default=False,
+        help="API keys bound to this role can read what the role reads, "
+        "and cannot create, change or delete anything.",
+    )
+
     # Smart button on the role form: how many API keys are scoped to it.
     # `res.users.apikeys` is `_auto = False` with no foreign key, so this is
     # a plain search, not a One2many.
