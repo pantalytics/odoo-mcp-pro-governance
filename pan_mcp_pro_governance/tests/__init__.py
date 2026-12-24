@@ -1,6 +1,7 @@
 from . import (
     test_apikeys,
     test_apikeys_wizard,
+    test_audit_session_digest,
     test_auditlog_binary_fields,
     test_auditlog_orphan_patches,
     test_auditlog_rule_scope,

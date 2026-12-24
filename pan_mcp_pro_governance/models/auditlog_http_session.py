@@ -40,11 +40,12 @@ class AuditlogHTTPSession(models.Model):
             if self.env.cr.fetchone():
                 return cached
 
-        existing = self.search([("name", "=", sid), ("user_id", "=", uid)], limit=1)
+        name = self._session_digest(sid)
+        existing = self.search([("name", "=", name), ("user_id", "=", uid)], limit=1)
         if existing:
             set_audit_cached_session_id(existing.id)
             return existing.id
 
-        new_id = self.create({"name": sid, "user_id": uid}).id
+        new_id = self.create({"name": name, "user_id": uid}).id
         set_audit_cached_session_id(new_id)
         return new_id
