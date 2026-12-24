@@ -38,6 +38,15 @@ ODOO_VERSION = version_info[0]
 # serves it there but logs a DeprecationWarning on every import.
 ormcache = api.ormcache if hasattr(api, "ormcache") else tools.ormcache
 
+
+def clear_ormcache(env):
+    """Clear the default ormcache here and, on commit, in the other workers."""
+    if ODOO_VERSION >= 20:
+        env.transaction.invalidate_ormcache()
+    else:
+        env.registry.clear_cache()
+
+
 # res.users: the M2M of groups explicitly assigned to a user.
 USER_GROUPS_FIELD = "group_ids" if ODOO_VERSION >= 19 else "groups_id"
 
