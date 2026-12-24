@@ -1,4 +1,5 @@
 from . import (
+    test_apikey_rpc_state,
     test_apikeys,
     test_apikeys_wizard,
     test_audit_session_digest,

@@ -10,6 +10,10 @@ follows [Keep a Changelog](https://keepachangelog.com/).
   requests of one session still group together. The upgrade replaces the ids
   that were stored before; a daily job does the same for any id the old version
   still writes while the upgrade runs.
+- **Suspending or revoking an API key, or changing its role, applies to its
+  next call.** Over XML-RPC and JSON-RPC, a cached login could keep the old
+  state and role in force. An expired or deleted key is refused on its next
+  call too.
 
 ### Added
 - **Read-only API keys.** A role has a "Read only" switch. A key bound to
