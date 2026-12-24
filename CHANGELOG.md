@@ -13,6 +13,11 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 - **The API Keys list shows when a key expires.** Odoo itself stops and
   removes a key after its expiry date; the list now shows that date.
 
+### Changed
+- **New app icons** for MCP Pro, Audit Log and User Roles: a bare symbol in two
+  colours on a transparent background. The upgrade also replaces the picture
+  Odoo stored with the MCP Pro menu.
+
 ### Fixed
 - **Button icons on Odoo 20.** Odoo 20 ships no Font Awesome, so every
   button written as `icon="fa-..."` (Access Rights, Record Rules, Users,
@@ -43,7 +48,7 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 - `websocket-client` is installed, so the web tour runs; a skipped tour now
   fails the job (#63).
 
-pan_mcp_pro_governance 19.0.1.27.0, pan_mcp_user_role 19.0.1.0.13, pan_mcp_auditlog 19.0.1.0.5.
+pan_mcp_pro_governance 19.0.1.27.1, pan_mcp_user_role 19.0.1.0.14, pan_mcp_auditlog 19.0.1.0.6.
 
 ## [19.0.1.26.6] - 2026-11-16
 
