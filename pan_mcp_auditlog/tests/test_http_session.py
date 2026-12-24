@@ -53,7 +53,7 @@ class TestAuditlogHTTPSession(common.TransactionCase):
         # Create an existing record to be reused
         existing = self.session_model.create(
             {
-                "name": "SESSION123",
+                "name": self.session_model._session_digest("SESSION123"),
                 "user_id": self.env.uid,
             }
         )
@@ -86,7 +86,9 @@ class TestAuditlogHTTPSession(common.TransactionCase):
 
         created = self.session_model.browse(result)
         self.assertTrue(created.exists(), "Expected a new session record to be created")
-        self.assertEqual(created.name, "NEWSESSION456", "Session ID should match SID")
+        self.assertTrue(created.name)
+        for column in (created.name, created.display_name):
+            self.assertNotIn("NEWSESS", column, "The session id must not be stored")
         self.assertEqual(
             created.user_id.id, self.env.uid, "User should match request.env.uid"
         )
@@ -112,7 +114,7 @@ class TestAuditlogHTTPSession(common.TransactionCase):
         # Existing record with same SID but another user
         self.session_model.create(
             {
-                "name": "SID_DUPLICATE",
+                "name": self.session_model._session_digest("SID_DUPLICATE"),
                 "user_id": user2.id,
             }
         )
@@ -132,3 +134,19 @@ class TestAuditlogHTTPSession(common.TransactionCase):
             user2.id,
             "New session should be created for a different user even if SID matches",
         )
+
+    # -------------------------------------------------------------------------
+    # Raw Session IDs Stored By Older Versions
+    # -------------------------------------------------------------------------
+
+    def test_raw_session_ids_are_hashed_once(self):
+        """Raw ids become the digest the lookup uses; a second run is a no-op."""
+        raw = self.session_model.create({"name": "RAWSID789", "user_id": self.env.uid})
+        empty = self.session_model.create({"user_id": self.env.uid})
+        digest = self.session_model._session_digest("RAWSID789")
+        self.env.flush_all()
+
+        for _run in range(2):
+            self.session_model._hash_raw_session_ids()
+            self.assertEqual(raw.name, digest)
+            self.assertFalse(empty.name)

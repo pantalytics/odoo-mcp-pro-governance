@@ -29,7 +29,7 @@ Odoo 17 has no such method. Each call site runs its own SQL against
 | `ir.rule._get_rules` | own SQL on `uid` | `_get_group_ids()` | `_get_group_ids()` |
 | `res.users._has_group` | own SQL on `uid` | `_get_group_ids()` | `_get_group_ids()` |
 | `ir.rule._compute_domain` group filter | `user.groups_id` | `user.groups_id` | `user.all_group_ids` |
-| `res.users` RPC credential cache | classmethod `check(db, uid, passwd)` | `_check_uid_passwd` | `_check_uid_passwd` |
+| `res.users` RPC credential cache | classmethod `check(db, uid, passwd)` | classmethod `check(db, uid, passwd)` | `_check_uid_passwd` |
 | `env.execute_query` | absent | present | present |
 | `ir.model.access._make_access_error` | absent | present | present |
 
@@ -48,8 +48,8 @@ All version-gated in the shared source, no per-branch Python:
   no implementation to call.
 - `_has_group` and `ir.rule._get_rules` are overridden below 18 to answer
   from the role's groups.
-- `res.users.check(db, uid, passwd)` is overridden below 18. It is the 17
-  equivalent of `_check_uid_passwd`: `ormcache('uid', 'passwd')`, so on a
+- `res.users.check(db, uid, passwd)` is overridden below 19. It is the 17
+  and 18 equivalent of `_check_uid_passwd`: `ormcache('uid', 'passwd')`, so on a
   cache hit the `_check_credentials` chain that normally sets the role is
   skipped. Without the override a key narrowed only on its first call per
   worker, which is why the customer saw the failure intermittently.

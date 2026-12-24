@@ -23,6 +23,8 @@ from odoo.exceptions import ValidationError
 from odoo.http import request
 from odoo.tools import SQL
 
+from .. import compat
+
 _logger = logging.getLogger(__name__)
 
 # Postgres raises one of these when two requests touch the same row
@@ -149,6 +151,24 @@ class ResUsersApikeys(models.Model):
                         missing=", ".join(missing),
                     )
                 )
+
+    def write(self, vals):
+        """Drop the cached RPC logins when a key's state or role changes.
+
+        ``res.users._mcp_resolve_api_key`` reads both live on every call, so
+        this is not what refuses the key; it keeps no login cached for a key
+        that no longer has it.
+        """
+        result = super().write(vals)
+        if "x_state" in vals or "x_role_id" in vals:
+            compat.clear_ormcache(self.env)
+        return result
+
+    def unlink(self):
+        # Core clears the cache in `_remove()` from 19 on, not on 17 and 18.
+        result = super().unlink()
+        compat.clear_ormcache(self.env)
+        return result
 
     def _check_credentials(self, *, scope, key):
         """Override: stash matched key id + role id for the duration of
