@@ -1,10 +1,10 @@
 # Icon and banner — design brief
 
-Two assets ship with the App Store listing. The banner matches the
-**light theme** of `pantalytics.com/apps/odoo-mcp-server`: a soft
+Two assets ship with the App Store listing. The current set matches
+the **light theme** of `pantalytics.com/apps/odoo-mcp-server`: a soft
 white-to-lavender gradient with the original blue-ring brand mark.
 
-Regenerate the banner with `python3 .local/regen_assets.py` (script lives at the
+Regenerate with `python3 .local/regen_assets.py` (script lives at the
 repo root, gitignored).
 
 ## Brand palette (light theme — used by these assets)
@@ -23,13 +23,15 @@ they match the public product page.
 
 ## `icon.png`
 
-- **Size:** 192 × 192 px (square)
-- **Format:** PNG, transparent background
-- **Style:** the bare MCP symbol in two colours, no tile, no shadow: the
-  home screen draws the tile.
-- **Source:** `mcp-pro` in `scripts/app-icons.data.mjs` of the brand
-  repository, which also has `audit-log` and `user-roles` for the two
-  vendored addons. Change the drawing there, not here.
+- **Size:** 256 × 256 px (square)
+- **Format:** PNG, RGBA, opaque
+- **Style:** soft radial gradient (faint lavender highlight top-left
+  → `#f4f5f7` edges) with the blue-ring mark centred at ~76% size and
+  a subtle 4 px / 22 % drop shadow for depth.
+- **Readable at 32 px favicon size.** The gradient survives downscale
+  because it's low-contrast; the ring carries the recognition.
+- **Don'ts:** no screenshots, no inner text, no high-contrast shadows
+  that turn into a hard halo at small sizes.
 
 ## `banner.png`
 
