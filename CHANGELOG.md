@@ -3,6 +3,21 @@
 All notable changes to this module are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [20.0.1.25.3] - 2026-12-24
+
+### Security
+- **The audit log stores a digest of the session id, not the id itself.** The
+  requests of one session still group together. The upgrade replaces the ids
+  that were stored before; a daily job does the same for any id the old version
+  still writes while the upgrade runs.
+- **Suspending or revoking an API key, or changing its role, applies to its
+  next call.** Over XML-RPC and JSON-RPC, a cached login could keep the old
+  state and role in force. An expired or deleted key is refused on its next
+  call too.
+
+pan_mcp_pro_governance 20.0.1.25.3, pan_mcp_auditlog 20.0.1.0.5. Existing databases:
+`-u pan_mcp_auditlog,pan_mcp_pro_governance`.
+
 ## [20.0.1.25.2] - 2026-11-18
 
 ### Fixed
