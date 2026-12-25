@@ -6,6 +6,7 @@ from . import (
     auditlog_rule,
     get_started,
     ir_http,
+    res_partner,
     res_users,
     res_users_apikeys,
     res_users_apikeys_description,
