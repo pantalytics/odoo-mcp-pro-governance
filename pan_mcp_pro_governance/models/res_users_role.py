@@ -46,10 +46,13 @@ class ResUsersRole(models.Model):
     # key keeps the role's read rights and loses every write, create and
     # delete, at the model-access layer (ir_model_access.py on 17-19,
     # ir_access.py on 20). Users who hold the role in the UI are unaffected.
-    # The column is created in a pre-migration (19.0.1.27.0).
+    # The column is created in a pre-migration (19.0.1.27.0). `prefetch=False`
+    # keeps roles readable between new code and the upgrade; otherwise the host
+    # can skip the upgrade and leave the column missing.
     x_read_only = fields.Boolean(
         string="Read only",
         default=False,
+        prefetch=False,
         help="API keys bound to this role can read what the role reads, "
         "and cannot create, change or delete anything.",
     )

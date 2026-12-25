@@ -32,6 +32,9 @@ follows [Keep a Changelog](https://keepachangelog.com/).
   19.0.1.27.1 had another one. The upgrade also puts it back in the MCP Pro menu.
 
 ### Fixed
+- **An upgrade that lags behind the new code no longer blocks access roles.**
+  The new "Read only" column is left out of the standard read of a role, so
+  roles stay readable until the upgrade has created it.
 - **Button icons on Odoo 20.** Odoo 20 ships no Font Awesome, so every
   button written as `icon="fa-..."` (Access Rights, Record Rules, Users,
   API keys, delete, open log) showed no icon. `static/src/scss/button_icons.scss`
@@ -61,7 +64,7 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 - `websocket-client` is installed, so the web tour runs; a skipped tour now
   fails the job (#63).
 
-pan_mcp_pro_governance 19.0.1.27.4, pan_mcp_user_role 19.0.1.0.15, pan_mcp_auditlog 19.0.1.0.8.
+pan_mcp_pro_governance 19.0.1.27.5, pan_mcp_user_role 19.0.1.0.15, pan_mcp_auditlog 19.0.1.0.8.
 
 ## [19.0.1.26.6] - 2026-11-16
 
