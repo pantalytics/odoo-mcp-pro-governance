@@ -171,6 +171,14 @@ class ResUsers(models.Model):
         return role
 
     @api.model
+    def _mcp_api_key_owner(self):
+        """The user the active API key belongs to, whoever ``env.user`` is now."""
+        from .ir_http import current_request_api_key_id
+
+        key = self.env["res.users.apikeys"].sudo().browse(current_request_api_key_id() or [])
+        return key.exists().user_id or self.env.user.sudo()
+
+    @api.model
     def _mcp_role_access_error(self, role, model, operation):
         """The access error for a role-bound key, pointing at the role.
 
@@ -206,6 +214,18 @@ class ResUsers(models.Model):
                 model=model,
             )
         )
+
+    def write(self, vals):
+        """Refuse a read-only key on the owner's own user record too.
+
+        Core lets a user write a few fields on their own record with
+        ``sudo()``, which model access never sees.
+        """
+        if not self.env.su:
+            role = self._get_api_key_role()
+            if role and role.x_read_only:
+                raise self._mcp_role_access_error(role, "res.users", "write")
+        return super().write(vals)
 
     def _mcp_role_group_ids(self, role):
         """Transitive closure of res.groups for a role."""
