@@ -5,6 +5,16 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Security
+- **The audit log stores a digest of the session id, not the id itself.** The
+  requests of one session still group together. The upgrade replaces the ids
+  that were stored before; a daily job does the same for any id the old version
+  still writes while the upgrade runs.
+- **Suspending or revoking an API key, or changing its role, applies to its
+  next call.** Over XML-RPC and JSON-RPC, a cached login could keep the old
+  state and role in force. An expired or deleted key is refused on its next
+  call too.
+
 ### Added
 - **Read-only API keys.** A role has a "Read only" switch. A key bound to
   such a role reads what the role reads and cannot create, change or delete
@@ -47,7 +57,7 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 - `websocket-client` is installed, so the web tour runs; a skipped tour now
   fails the job (#63).
 
-pan_mcp_pro_governance 19.0.1.27.2, pan_mcp_user_role 19.0.1.0.15, pan_mcp_auditlog 19.0.1.0.7.
+pan_mcp_pro_governance 19.0.1.27.3, pan_mcp_user_role 19.0.1.0.15, pan_mcp_auditlog 19.0.1.0.8.
 
 ## [19.0.1.26.6] - 2026-11-16
 

@@ -27,14 +27,18 @@ request is popped during dispatch). UI sessions are unaffected because
 """
 
 import contextlib
+import logging
 import string
 
 from odoo import _, api, models
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessDenied, AccessError
 from odoo.http import request
 
 from .. import compat
 from .ir_http import set_audit_api_key_id
+from .res_users_apikeys import clear_thread_api_key_role_id, set_thread_api_key_role_id
+
+_logger = logging.getLogger(__name__)
 
 # Models the MCP introspection tools (notably the server's ``list_models``
 # tool, which does a ``search_read`` on ``ir.model``) must be able to read to
@@ -51,7 +55,7 @@ def _mcp_looks_like_api_key(passwd):
 
     Keys are `API_KEY_SIZE` random bytes rendered as hex. Checking the
     shape first means a normal password login never pays for the extra
-    cursor in the Odoo 17 `check()` override.
+    cursor in the Odoo 17 and 18 `check()` override.
     """
     if not passwd:
         return False
@@ -65,54 +69,80 @@ class ResUsers(models.Model):
 
     @api.model
     @compat.ormcache("uid", "passwd")
-    def _mcp_resolve_api_key(self, uid, passwd):
-        """Return ``(api_key_id, role_id)`` for an active key matching
-        ``(uid, passwd)``, or ``(False, False)``.
+    def _mcp_match_api_key(self, uid, passwd):
+        """Id of the API key of user ``uid`` that ``passwd`` is, or False.
 
-        Cached on the same key as Odoo's own ``_check_uid_passwd``
-        ormcache so it invalidates together with password/key changes.
-        We need our own lookup because the parent cache hides the
-        ``_check_credentials`` chain on cache hits — which would
-        otherwise be the only place we learn the API key id and role.
+        Cached because the hash check is slow by design. Only the match is
+        cached: a key's hash never changes, its state and role do.
         """
         if not passwd or not uid:
-            return (False, False)
+            return False
         from odoo.addons.base.models.res_users import (
             INDEX_SIZE,
             KEY_CRYPT_CONTEXT,
         )
 
-        index = passwd[:INDEX_SIZE]
         self.env.cr.execute(
-            "SELECT id, key, x_role_id, x_state "
-            "FROM res_users_apikeys "
-            "WHERE user_id = %s AND index = %s",
-            (uid, index),
+            "SELECT id, key FROM res_users_apikeys WHERE user_id = %s AND index = %s",
+            (uid, passwd[:INDEX_SIZE]),
         )
-        for kid, hashed, role_id, state in self.env.cr.fetchall():
+        for kid, hashed in self.env.cr.fetchall():
             if KEY_CRYPT_CONTEXT.verify(passwd, hashed):
-                if state != "active":
-                    return (False, False)
-                return (kid, role_id or False)
-        return (False, False)
+                return kid
+        return False
 
     @api.model
-    def _check_uid_passwd(self, uid, passwd):
-        """Override: always seed the audit snapshot AND the role
-        thread-local for the resolved API key. Parent is
-        ``ormcache('uid', 'passwd')`` so on cache hits the
-        ``_check_credentials`` chain — the only place narrowing is
-        normally wired up — is skipped. Without this override a
-        role-bound key only narrows on its first call per worker.
+    def _mcp_resolve_api_key(self, uid, passwd):
+        """Return ``(api_key_id, role_id)`` for the API key ``passwd``, or
+        ``(False, False)`` when it is no API key but a password.
+
+        Raises AccessDenied when the key is suspended, revoked, expired or
+        deleted. Read from the database on every call, not from a cache: core
+        caches the successful login, and clearing that cache reaches the other
+        workers only after the commit, and not at all when the row changed
+        outside the ORM. Costs one lookup on the primary key.
         """
-        result = super()._check_uid_passwd(uid, passwd)
-        api_key_id, role_id = self.sudo()._mcp_resolve_api_key(uid, passwd)
+        api_key_id = self._mcp_match_api_key(uid, passwd)
+        if not api_key_id:
+            return (False, False)
+        query = "SELECT x_role_id FROM res_users_apikeys WHERE id = %s AND x_state = 'active'"
+        if compat.ODOO_VERSION >= 18:
+            # Odoo 17 API keys have no expiry.
+            query += " AND (expiration_date IS NULL OR expiration_date >= now() at time zone 'utc')"
+        self.env.cr.execute(query, (api_key_id,))
+        row = self.env.cr.fetchone()
+        if not row:
+            _logger.warning(
+                "MCP Pro Governance: API key id=%s is not active any more; denying request.",
+                api_key_id,
+            )
+            raise AccessDenied()
+        return (api_key_id, row[0] or False)
+
+    @api.model
+    def _mcp_apply_api_key(self, uid, passwd):
+        """Set the audit key id and the role of this RPC call.
+
+        Core caches the credential check, so on a cache hit our
+        ``_check_credentials`` override, where both are normally set, does not
+        run. The role is reset first: this thread may have served another key.
+        """
+        clear_thread_api_key_role_id()
+        api_key_id, role_id = self._mcp_resolve_api_key(uid, passwd)
         if api_key_id:
             set_audit_api_key_id(api_key_id)
         if role_id:
-            from .res_users_apikeys import set_thread_api_key_role_id
-
             set_thread_api_key_role_id(role_id)
+
+    @api.model
+    def _check_uid_passwd(self, uid, passwd):
+        """Override (19+; 17 and 18 have ``check`` below): check the API key's
+        state and apply its role on every call. Parent is
+        ``ormcache('uid', 'passwd')``, so on its own it keeps accepting a
+        suspended key, and narrows a role-bound one on its first call only.
+        """
+        result = super()._check_uid_passwd(uid, passwd)
+        self.sudo()._mcp_apply_api_key(uid, passwd)
         return result
 
     @api.model
@@ -290,32 +320,20 @@ class ResUsers(models.Model):
             )
             return bool(group_id) and group_id in self.env.user._get_group_ids()
 
+    # Odoo 17 and 18 authenticate RPC through this classmethod instead of
+    # `_check_uid_passwd`.
+    if compat.ODOO_VERSION < 19:
+
         @classmethod
         def check(cls, db, uid, passwd):
-            """Odoo 17 equivalent of the `_check_uid_passwd` override.
-
-            17 authenticates RPC through this classmethod, which is
-            `@ormcache('uid', 'passwd')`. On a cache hit the
-            `_check_credentials` chain — where the role and the audit
-            api-key id are normally wired up — is skipped, so a role-bound
-            key narrowed only on its first call per worker. That is what
-            made the behaviour on the customer's staging intermittent.
-
-            Re-resolve on every call, from our own ormcached resolver so a
-            hit costs no SQL. The cursor is only opened for credentials
-            shaped like an API key, which keeps ordinary password logins
-            on exactly the path they had before.
-            """
+            """Same as the `_check_uid_passwd` override. The cursor is only
+            opened for credentials shaped like an API key, so password logins
+            stay on core's path."""
             result = super().check(db, uid, passwd)
-            if not _mcp_looks_like_api_key(passwd):
-                return result
-            with contextlib.closing(cls.pool.cursor()) as cr:
-                env = api.Environment(cr, api.SUPERUSER_ID, {})
-                api_key_id, role_id = env["res.users"]._mcp_resolve_api_key(uid, passwd)
-            if api_key_id:
-                set_audit_api_key_id(api_key_id)
-            if role_id:
-                from .res_users_apikeys import set_thread_api_key_role_id
-
-                set_thread_api_key_role_id(role_id)
+            if _mcp_looks_like_api_key(passwd):
+                with contextlib.closing(cls.pool.cursor()) as cr:
+                    env = api.Environment(cr, api.SUPERUSER_ID, {})
+                    env["res.users"]._mcp_apply_api_key(uid, passwd)
+            else:
+                clear_thread_api_key_role_id()
             return result
