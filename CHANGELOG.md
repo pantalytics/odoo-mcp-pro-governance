@@ -6,6 +6,10 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Security
+- **An API key can no longer change the email address of its own user.**
+  Password resets go to that address, so whoever held the key could take over
+  the full login. A read-only key can now change nothing on its owner's user
+  record. Reported by [kta1kri](https://github.com/kta1kri).
 - **The audit log stores a digest of the session id, not the id itself.** The
   requests of one session still group together. The upgrade replaces the ids
   that were stored before; a daily job does the same for any id the old version
@@ -57,7 +61,7 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 - `websocket-client` is installed, so the web tour runs; a skipped tour now
   fails the job (#63).
 
-pan_mcp_pro_governance 19.0.1.27.3, pan_mcp_user_role 19.0.1.0.15, pan_mcp_auditlog 19.0.1.0.8.
+pan_mcp_pro_governance 19.0.1.27.4, pan_mcp_user_role 19.0.1.0.15, pan_mcp_auditlog 19.0.1.0.8.
 
 ## [19.0.1.26.6] - 2026-11-16
 

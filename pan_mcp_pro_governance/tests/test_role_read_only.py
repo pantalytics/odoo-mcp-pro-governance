@@ -84,6 +84,15 @@ class TestRoleReadOnly(TransactionCase):
             partner.unlink()
         self.assertEqual(self.partner.name, "MCP Read-only Partner")
 
+    def test_own_user_record_is_refused(self):
+        """Core writes these fields on one's own record with sudo()."""
+        env = self._env_for(self.read_only)
+        user = self.user.with_env(env)
+        for vals in ({"email": "other@example.com"}, {"signature": "x"}, {"tz": "UTC"}):
+            with self.assertRaises(AccessError) as caught:
+                user.write(vals)
+            self.assertIn("read only", str(caught.exception))
+
     def test_same_groups_without_the_flag_can_write(self):
         partner = self.partner.with_env(self._env_for(self.writable))
         partner.write({"name": "Changed by twin"})
