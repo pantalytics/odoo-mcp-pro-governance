@@ -171,6 +171,14 @@ class ResUsers(models.Model):
         return role
 
     @api.model
+    def _mcp_api_key_owner(self):
+        """The user the active API key belongs to, whoever ``env.user`` is now."""
+        from .ir_http import current_request_api_key_id
+
+        key = self.env["res.users.apikeys"].sudo().browse(current_request_api_key_id() or [])
+        return key.exists().user_id or self.env.user.sudo()
+
+    @api.model
     def _mcp_role_access_error(self, role, model, operation):
         """The access error for a role-bound key, pointing at the role.
 
