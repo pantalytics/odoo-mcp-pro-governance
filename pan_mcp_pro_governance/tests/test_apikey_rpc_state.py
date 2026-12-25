@@ -45,11 +45,11 @@ class TestApiKeyRpcState(HttpCase):
         self.key = ApiKey.search([("user_id", "=", self.user.id), ("name", "=", RAW_KEY_NAME)])
         self.assertEqual(len(self.key), 1)
 
-    def _rpc_error(self, password=None, model="res.partner"):
-        """Error name of a ``search_count`` over /jsonrpc, None on success."""
+    def _rpc_error(self, password=None, model="res.partner", method="search_count", args=([],)):
+        """Error name of a call over /jsonrpc, None on success."""
         self.env.flush_all()
         params = [self.env.cr.dbname, self.user.id, password or self.raw_key]
-        params += [model, "search_count", [[]]]
+        params += [model, method, list(args)]
         with mute_logger("odoo.http"):
             response = self.url_open(
                 "/jsonrpc",
@@ -120,6 +120,59 @@ class TestApiKeyRpcState(HttpCase):
         for call in ("first", "cached"):
             with self.subTest(call=call):
                 self.assertEqual(self._rpc_error(model="ir.cron"), ACCESS_ERROR)
+
+    def test_key_cannot_change_its_owners_email(self):
+        """Not on the user, the contact, or as a contact under a parent, which
+        core writes as the superuser. Cached login included: it is the second
+        call on this key."""
+        self.role.implied_ids |= self.env.ref("base.group_partner_manager")
+        self.user.write(
+            {
+                "email": "owner@example.com",
+                compat.USER_GROUPS_FIELD: [(4, self.env.ref("base.group_partner_manager").id)],
+            }
+        )
+        self.key.x_role_id = self.role
+        parent = self.env["res.partner"].create({"name": "MCP Parent"})
+        own = self.user.partner_id
+        vals = {"email": "other@example.com"}
+        calls = [
+            ("res.users", [self.user.id], vals),
+            ("res.partner", [own.id], vals),
+            ("res.partner", [parent.id], {"child_ids": [(1, own.id, vals)]}),
+            ("res.partner", [parent.id], {"child_ids": [(4, own.id), (1, own.id, vals)]}),
+        ]
+        for model, ids, values in calls:
+            with self.subTest(model=model, values=values):
+                self.assertEqual(
+                    self._rpc_error(model=model, method="write", args=(ids, values)), ACCESS_ERROR
+                )
+                self.env.invalidate_all()
+                self.assertEqual(self.user.email, "owner@example.com")
+        self.assertIsNone(
+            self._rpc_error(model="res.partner", method="write", args=([parent.id], vals))
+        )
+
+    def test_key_cannot_change_its_owners_email_over_json2(self):
+        if compat.ODOO_VERSION < 19:
+            self.skipTest("/json/2 arrived in Odoo 19")
+        self.user.email = "owner@example.com"
+        self.key.x_role_id = self.role
+        self.env.flush_all()
+        with mute_logger("odoo.http"):
+            response = self.url_open(
+                "/json/2/res.users/write",
+                data=json.dumps({"ids": self.user.ids, "vals": {"email": "other@example.com"}}),
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {self.raw_key}",
+                    "X-Odoo-Database": self.env.cr.dbname,
+                },
+            )
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("password resets", response.text)
+        self.env.invalidate_all()
+        self.assertEqual(self.user.email, "owner@example.com")
 
     def test_password_login_is_untouched(self):
         """Also for a password that has the shape of an API key."""
