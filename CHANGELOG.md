@@ -3,6 +3,13 @@
 All notable changes to this module are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [20.0.1.25.4] - 2026-12-25
+
+### Security
+- **An API key can no longer change the email address of its own user.**
+  Password resets go to that address, so whoever held the key could take over
+  the full login. Reported by [kta1kri](https://github.com/kta1kri).
+
 ## [20.0.1.25.3] - 2026-12-24
 
 ### Security
