@@ -5,6 +5,7 @@ from . import (
     test_audit_session_digest,
     test_auditlog_binary_fields,
     test_auditlog_orphan_patches,
+    test_auditlog_registry_signal,
     test_auditlog_rule_scope,
     test_governance_tour,
     test_hooks,

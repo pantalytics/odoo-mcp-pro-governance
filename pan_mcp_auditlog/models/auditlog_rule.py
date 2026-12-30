@@ -994,4 +994,9 @@ class AuditlogRule(models.Model):
         # this code comes from `base_automation` which has a similar need
         if self.env.registry.ready and not self.env.context.get("import_file"):
             # notify other workers
-            self.env.registry.registry_invalidated = True
+            if compat.ODOO_VERSION >= 20:
+                # Odoo 20 keeps this on the transaction. The registry has no
+                # such property any more, so setting it there does nothing.
+                self.env.transaction.will_change_registry()
+            else:
+                self.env.registry.registry_invalidated = True
