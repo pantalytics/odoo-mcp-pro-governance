@@ -3,6 +3,17 @@
 All notable changes to this module are documented here. Format loosely
 follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [20.0.1.25.5] - 2026-12-30
+
+### Fixed
+- **With several workers, a confirmed audit rule logs every change.** On Odoo 20
+  only the worker that confirmed the rule applied it; the others did after a
+  restart. A deleted or reset rule could keep logging on them in the same way.
+  Reported by [kta1kri](https://github.com/kta1kri).
+
+pan_mcp_pro_governance 20.0.1.25.5, pan_mcp_auditlog 20.0.1.0.6. Restart Odoo
+after the update.
+
 ## [20.0.1.25.4] - 2026-12-25
 
 ### Security
